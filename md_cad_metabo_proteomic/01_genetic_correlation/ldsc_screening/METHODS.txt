@@ -1,0 +1,54 @@
+Protein–trait LDSC correlation analysis
+
+Selection
+The existing univariate heritability logs were screened using observed-scale
+h2/SE >= 4, mean chi-square > 1.02, and at least 600,000 regression SNPs,
+with finite positive h2 and SE, h2 <= 1 for the quantitative protein trait,
+a complete log and no LDSC warnings. Of 2,922 protein files, 1,215 passed.
+The 1,707 failed-screen protein sumstats were permanently removed from the
+archive at the user's explicit request. Their h2 logs and plots were retained.
+
+Additional user-specified criterion: significant signals at P < 5e-8 on at
+least two autosomes. Two-sided P values were derived from the munged Z scores.
+Chromosome and position were assigned from the supplied LD-score files,
+including 6_old for positions in the HLA region. The screen confirms 1,202
+proteins on at least two chromosomes. The 13 others are excluded from the
+correlation/FDR set, but their sumstats have not been deleted.
+These counts reflect the munged SNP subset with available reference positions;
+they are lower bounds on full-GWAS chromosome counts. Significant signals on
+two chromosomes are not proof of a sufficiently polygenic LDSC architecture.
+
+Estimation
+Six traits: PhysAct, Sedentary, MD, CAD, T2D and BMI (7,212 planned pairs).
+CBIIT LDSC commit 1f09cf0c5e61a38a281016fefcc1e0583cc78402.
+Unchanged ldscore.regressions.RG estimator, 200 jackknife blocks, unconstrained
+heritability and cross-trait intercepts, no explicit chi-square truncation,
+and the same two_step=None setting as the tested upstream --rg invocation.
+Reference and weight LD scores: supplied 1000 Genomes European eur_w_ld_chr,
+using chromosomes 1–22 and standard chr6 (HLA excluded).
+Inputs are kept in reference CHR/BP order, intersected by SNP, and aligned
+using upstream MATCH_ALLELES / FLIP_ALLELES. Incomplete and duplicate rows
+are removed. The trait files each contain over one million complete rows.
+Repeated reference and trait loading was avoided by caching aligned arrays.
+This path matched standard CLI outputs for 24 pairs (A1BG, ACAN, ACE2, ACAA1
+against all six traits) at relative tolerance 1e-9 / absolute tolerance 1e-12,
+including estimates, SEs, p-values, intercepts and matched SNP counts.
+Numerical results retain full precision rather than rounded log text.
+
+Multiple testing and diagnostics
+One Benjamini–Hochberg family spans all valid pairs in the selected protein
+set. A valid test has finite rg, positive finite SE, p in [0,1], positive
+pairwise protein and trait heritabilities, and |rg| <= 1.2, consistent with
+LDSC's default out-of-bounds reporting threshold. Missing or out-of-bounds
+results remain in the full table with missing adjusted p-values.
+FDR significance is adjusted p < 0.05. No per-trait correction is substituted.
+Review flags also mark |rg| > 1, SE > 0.2, and pairwise h2/SE < 4. These flags
+are distinct from statistical significance and should be reviewed before
+biological interpretation. The fixed SE threshold is a pragmatic flag.
+No genotype data were available to independently reassess INFO/MAF QC or
+ancestry. The supplied munged data and reference are assumed compatible.
+
+Reproducibility
+provenance.json identifies software and settings. environment.txt lists
+installed dependencies. Scripts and per-protein unrounded JSON results are
+archived with the final deliverables. Earlier pilot CLI logs are retained.

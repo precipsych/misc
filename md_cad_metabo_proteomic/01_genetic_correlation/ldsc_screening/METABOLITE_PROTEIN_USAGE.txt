@@ -1,0 +1,84 @@
+METABOLITE–PROTEIN GENETIC CORRELATIONS
+=====================================
+Script: ldsc_screening/metabolite_protein_rg.py
+Runner: Python >=3.9, standard library only.
+LDSC: use an existing working LDSC installation and its compatible Python environment.
+
+From .:
+
+python3 ldsc_screening/metabolite_protein_rg.py \
+  --ldsc /private/tmp/physact_ldsc_software/ldsc.py \
+  --ldsc-python /private/tmp/physact_ldsc_env/bin/python \
+  --jobs 2 \
+  --run
+
+These paths were verified against the previous analysis records and exist locally.
+The environment uses Python 3.11.18. Both locations are under /private/tmp and may
+be removed by temporary-directory cleanup.
+If the Python running the wrapper also runs LDSC,
+omit --ldsc-python. The wrapper itself needs Python >=3.9 even if your LDSC
+installation uses a different Python. No additional wrapper packages are needed.
+
+INPUTS (defaults relative to this project's location)
+- data_from_tsd/metabo_ldsr_sumstats.zip: 249 metabolites; names are the exact
+  filename text before .full.LDSR.sumstats.gz.
+- data_from_tsd/proteins_munged.zip: selects only the 901 proteins listed in
+  ldsc_screening/protein_heatmap_values_no_review_flags.csv, in heatmap row order.
+- data_from_tsd/ref_ldsc_eur.zip: chromosomes 1–22, same EUR LD scores used for
+  reference and regression weights. These references assume European ancestry.
+
+The script reads already-munged SNP/A1/A2/Z/N files, without re-munging. Selected
+files are extracted safely into the output folder; archive ../ paths are not used.
+The genetic-covariance intercept is estimated, not fixed at zero.
+
+OUTPUTS (metabolite_protein_rg/)
+- rg_matrix.csv: genetic correlations.
+- fdr_matrix.csv: Benjamini–Hochberg adjusted p-values.
+- pvalue_matrix.csv: raw LDSC p-values.
+- rg_se_matrix.csv: standard errors.
+Each matrix has 901 protein rows and 249 metabolite columns, plus the leading
+protein column. Metabolites are alphabetically ordered. Missing/failed estimates
+are NA, never zero. Results are taken from LDSC's final summary table.
+- pair_results.csv: all pairs, raw estimates, adjusted p-values, status, review
+  flags, warnings, and log paths.
+- summary.json: completion counts and number passing FDR <0.05.
+- checkpoint.sqlite: saved pair results for resuming.
+- pairs/: LDSC logs and console output, indexed by protein and metabolite order.
+- inputs.json and runtime.json: input identity, order, and LDSC executable record.
+
+FDR POLICY
+One global testing family: 901 x 249 = 224,349 tests, not separate correction per
+protein or metabolite. The BH denominator remains 224,349 if some tests fail;
+missing tests are effectively treated as p=1 for adjustment but displayed as NA.
+Only completed runs with finite rg, positive SE, and p in [0,1] enter adjustment.
+Finite rg values outside [-1,1], large SEs, weak metabolite h2, and LDSC warnings
+are retained and flagged in pair_results.csv, not silently removed or clipped.
+The previous 901-protein selection does not guarantee stable estimates against
+these new metabolites. Review flags are diagnostics, not additional exclusions.
+FDR adjustment does not repair poorly estimated or confounded genetic correlations.
+
+RUNNING AND RESUMING
+224,349 separate LDSC jobs can take substantial time and disk space. --jobs is
+the number of concurrent pairs, default 1; choose it according to available RAM.
+Start conservatively. Each job loads its own reference and summary-statistics data.
+Re-run the identical command to resume: successful checkpointed pairs are reused;
+failed pairs are retried. Each completed pair is committed immediately. The final
+matrices are written after all jobs finish. An interrupted in-flight pair reruns.
+Only one instance may write to a given output directory at once.
+
+To export a partial checkpoint without running any LDSC jobs:
+python3 ldsc_screening/metabolite_protein_rg.py --export-only
+
+Partial exports use the full planned FDR denominator; unrun pairs are NA. They
+will be replaced by updated matrices at completion. --out can select another
+output folder and must be supplied consistently when resuming or exporting.
+
+Changed archive members, ordering, or LDSC executable require a new output folder.
+Use a new --out also after changing LDSC dependencies or manually editing extracted
+inputs: those changes are not fully fingerprinted. Keep extracted inputs untouched.
+
+Without --run or --export-only, the script checks names/counts/reference members
+and writes inputs.json; it does not extract sumstats or start LDSC.
+
+Reference:
+https://github.com/bulik/ldsc/wiki/Heritability-and-Genetic-Correlation

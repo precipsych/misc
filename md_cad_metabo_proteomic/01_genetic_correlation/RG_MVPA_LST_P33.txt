@@ -1,0 +1,115 @@
+MVPA AND LST GENETIC CORRELATIONS ON P33
+=======================================
+nextflow_mvpa_lst/ runs LDSC tasks on the current host through Nextflow's local
+executor, not SLURM. Use an appropriate host/allocation under your site's
+policies. It performs only genetic correlation, not MR.
+
+Place the ZIP in the existing p33 scripts directory:
+
+  /cluster/projects/p33/ukbio_users/mohammadzr/physact_metabo_proteomics/scripts
+
+Extract it there, retaining its relative paths. This makes ../sumstats point
+to the existing sumstats directory. The archive includes updated versions of
+extend_rg_mvpa_lst.py and this instructions file: back up any existing copies
+before extraction, and accept replacement when unzip prompts. The updated
+extend_rg_mvpa_lst.py is required by the Nextflow workflow. The archive's
+rg/ and ldsc_screening/ files are copies under scripts/ and do not overwrite
+the separate ../rg/ results.
+
+The package contains:
+
+  extend_rg_mvpa_lst.py
+  nextflow_mvpa_lst/ (all files)
+  ldsc_screening/metabolite_protein_rg.py
+  ldsc_screening/protein_trait_rg_fdr.csv
+  protein_selection_901/proteins_901.txt
+  rg/rg_physact_metabo.csv
+  rg/pvalue_physact_metabo.csv
+  rg/rg_physact_cvd_.csv
+  rg/pvalue_physact_cvd.csv
+
+Requires Nextflow >=24.10, Java, and Python >=3.9 for the wrapper (standard
+library only). LDSC can use its own Python environment. The default inputs on
+p33 are:
+
+  ../sumstats/mvpa/MVPA.sumstats.gz and ../sumstats/mvpa/LST.sumstats.gz
+  ../sumstats/{BMI,CAD,MD,PhysAct,Sedentary,T2D}_munged.sumstats.gz
+  /cluster/projects/p33/groups/biostat/SUMSTAT_Proteomics/ukb_ppp_olink/munged
+  /cluster/projects/p33/ukbio_users/dennisva/metabo_gwas/sumstats/full_meta/formatted
+  /cluster/projects/p33/users/mohammadzr/ldsc-master/ldsc.py
+  /cluster/projects/p33/users/mohammadzr/ldsr/bin/python
+  /cluster/projects/p33/users/mohammadzr/ldsc/eur_w_ld_chr/
+
+The two ../sumstats paths are relative to the parent of nextflow_mvpa_lst/,
+the directory containing extend_rg_mvpa_lst.py, regardless of
+the current working directory. Sumstats must be already munged, with SNP, A1,
+A2, Z and N headers; the reference must match their ancestry. Protein names
+must use NAME_munged.sumstats.gz and metabolites NAME.full.LDSR.sumstats.gz.
+The protein and metabolite paths come from the earlier p33 launcher; use the
+new protein path when starting the workflow:
+
+  bash nextflow_mvpa_lst/run.sh \
+    --proteins_dir /path/to/new/proteins \
+    --max_forks 300
+
+Run from a persistent directory, and keep that directory's .nextflow/ and
+work/ for resuming. Use absolute paths without whitespace, commas or quotes
+for inputs and the work directory. The launcher enables the Nextflow v1
+syntax parser for compatibility with Nextflow 26.x; this is still DSL2.
+
+The workflow queues all 2,313 tasks and runs at most --max_forks 300 at once
+on this host. Each runs one LDSC process with one CPU and an initial 4 GB
+memory estimate: 300 processes can require approximately 1.2 TB RAM, plus
+overhead. This is a scheduling estimate, NOT a hard per-process memory limit;
+monitor memory and reduce --max_forks if actual use or competing workloads
+make it unsafe. No SLURM jobs are submitted.
+
+Other overrides: --metabolites_dir /path/to/metabolites, --traits_dir
+/path/to/sumstats, --existing_root /path/to/copied/results, --python
+/path/to/python3, --ldsc_python /path/to/ldsc/python, --ldsc /path/to/ldsc.py,
+--ref_ld_chr /path/to/reference/prefix/ and --w_ld_chr /path/to/weights/prefix/.
+The traits directory must contain the six old traits and the mvpa subdirectory.
+All files must remain available at the same paths while the workflow runs.
+
+The runner computes 2 x 901 protein–trait pairs, 2 x 249 metabolite–trait
+pairs, 12 new–old trait pairs, and MVPA–LST: 2,313 new LDSC runs. Existing
+protein–metabolite pairs are unchanged. Results are taken from the LDSC
+printed summary and may have less precision than the original protein results.
+
+OUTPUT AND MULTIPLE TESTING
+Default output: rg_mvpa_lst_nextflow/ alongside extend_rg_mvpa_lst.py;
+override with --outdir /absolute/path.
+The three *_results.csv tables contain old and new rg, SE where available,
+raw p, recalculated FDR, source, status, flags and new LDSC log paths.
+The *_rg_matrix.csv, *_p_matrix.csv and *_p_fdr_bh_matrix.csv files provide
+wide matrices for the selected 901 proteins, 249 metabolites and eight traits.
+Trait–trait matrices are symmetric. Originals are never overwritten.
+
+Each expanded family is corrected separately:
+  protein–trait: all original 1,202 x 6 pairs plus the 901 x 2 new pairs.
+    Preserve the original eligibility decisions; apply the original finite
+    result / |rg| <= 1.2 reporting threshold to new estimates. BH uses the
+    number of eligible valid tests, as in the earlier protein analysis.
+  metabolite–trait: 249 x 8 planned pairs, one BH family.
+  trait–trait: 28 unique unordered pairs among eight traits, one BH family.
+For the latter two, non-estimable tests count in the BH denominator but have
+missing adjusted p-values. Protein–trait results retain the original 1,202
+proteins; only the selected 901 receive MVPA/LST estimates. The protein
+matrix contains only those 901. Family sizes are recorded in the long tables.
+Review flags are not exclusions unless specified above; no significance
+filtering or clipping is applied. These associations do not establish causality.
+
+RESUME AND FAILURES
+Repeat the same command from the same directory to resume; keep .nextflow/ and
+work/. Successful tasks are cached individually. Input/reference file metadata
+and LDSC source are checked before reuse. Python library changes are not
+fingerprinted: change --runtime_tag (for example to v2) or start without
+-resume after changing dependencies. Do not edit inputs during a run.
+An LDSC execution failure or missing summary is retried once and then stops
+the workflow; inspect .command.err and pairs/ under the failed work directory,
+fix the cause and resume. Completed, numerically non-estimable pairs remain
+missing with flags. The combined tables are published only after all pairs
+finish; keep work/ because the tables refer to LDSC logs there.
+
+The previous direct Python runner is still available but is not the Nextflow
+workflow; do not run both against the same analysis simultaneously.

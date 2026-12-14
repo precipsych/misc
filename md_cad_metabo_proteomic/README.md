@@ -41,7 +41,7 @@ The container image itself is not distributed here, because it bundles MAGMA, wh
 
 ## Sample overlap
 
-MD, CAD, T2D and BMI come from GWAS without UK Biobank participants; activity traits, NMR metabolic measures and UKB-PPP proteins all include UK Biobank. Activity traits are therefore used only in genetic correlation and Genomic SEM. Protein → metabolic measure MR is used only as a step inside mediation, with colocalisation required for single proteins and the overlap covariance passed to MVMR.
+MD (PGC MDD3 excluding 23andMe, UK Biobank and Estonian Biobank), CAD (Tcheandjieu et al. 2022, excluding UK Biobank) and BMI (GIANT, Locke et al. 2015) come from GWAS without UK Biobank participants. T2D (Suzuki et al. 2024, T2DGGI European ancestry) includes UK Biobank because no version without it is available; with strong instruments (mean F 94) the resulting MR bias is about 1%. Activity traits, NMR metabolic measures and UKB-PPP proteins all include UK Biobank. Activity traits are therefore used only in genetic correlation and Genomic SEM. Protein → metabolic measure MR is used only as a step inside mediation, with colocalisation required for single proteins and the overlap covariance passed to MVMR.
 
 ## Contact
 

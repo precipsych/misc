@@ -1,0 +1,59 @@
+Protein LDSC screening and genetic correlation runner
+====================================================
+Requires Python >=3.9 (standard library). LDSC uses its own Python environment.
+No --h2 jobs are run. Existing univariate --h2 logs are read.
+
+1. Create tab-separated manifests (paths relative to the manifest or absolute):
+
+proteins.tsv:
+id	sumstats	h2_log
+PROTEIN_A	/data/PROTEIN_A.sumstats.gz	/results/PROTEIN_A.log
+PROTEIN_B	/data/PROTEIN_B.sumstats.gz	/results/PROTEIN_B.log
+
+traits.tsv:
+id	sumstats
+CAD	/data/CAD.sumstats.gz
+BMI	/data/BMI.sumstats.gz
+
+2. Screen existing logs only:
+python3 protein_ldsc_rg.py --proteins proteins.tsv --out screening
+
+3. Plan all protein-trait pairs without running LDSC:
+python3 protein_ldsc_rg.py --proteins proteins.tsv --traits traits.tsv \
+  --ldsc /software/ldsc/ldsc.py --ldsc-python /envs/ldsc/bin/python \
+  --ref-ld-chr /references/eur_w_ld_chr/ \
+  --w-ld-chr /references/eur_w_ld_chr/ --out rg_screen
+
+4. Execute the same command with --run --jobs 2 added.
+Run inside an allocated cluster job, not on a login node. Each concurrent pair
+loads LD reference data; choose --jobs according to available memory.
+All pairs are attempted by default. Add --only-screen-pass to restrict proteins.
+Use ancestry-matched references. No cross-trait intercept is forced to zero.
+
+Outputs:
+protein_eligibility.csv: h2, SE, h2 Z, mean chi-square, regression SNP count,
+  intercept, warnings, status and reasons.
+rg_results.csv: rg, SE, Z, p, target h2, intercepts and review flags.
+commands.jsonl: exact argument lists and protein/trait identifiers.
+settings.json: thresholds and input options.
+pairs/: logs, console output and command/input metadata for each pair.
+
+Thresholds are configurable: --min-h2-z 4 --min-mean-chi2 1.02
+--min-snps 600000 --max-rg-se 0.2. These are pragmatic review rules, not validated
+protein eligibility criteria. No automatic intercept cutoff is used.
+Missing/failed logs are REVIEW; SNP heritability must be observed-scale from a
+single univariate quantitative-trait run. Do not use --rg logs as h2 logs.
+Numeric passes do not assess sparse pQTL architecture, assay binding artifacts,
+LD-reference matching, confounding or locus-removal sensitivity. Pairwise SNP
+intersection can change protein heritability relative to its univariate run.
+Pair target h2 is read from the LDSC rg summary table; optional trait h2_log is
+not used for filtering. No FDR is computed over exploratory/failed results.
+
+Successful runs are reused only when command and sumstats/LDSC file signatures
+match. Failed runs are retried. Use --force after changing LD references or LDSC
+package dependencies, which are not fingerprinted. Do not run multiple instances
+against the same output directory. No sumstats are changed.
+
+Sources:
+https://github.com/bulik/ldsc/wiki/FAQ
+https://github.com/bulik/ldsc/wiki/Heritability-and-Genetic-Correlation
